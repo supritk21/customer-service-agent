@@ -37,24 +37,31 @@ def find_product(name: str) -> dict | None:
     return dict(row) if row else None
 
 
-def place_order(product_name: str) -> dict | None:
+def place_order(product_name: str, user_id: int | None = None) -> dict | None:
     product = find_product(product_name)
     if not product:
         return None
     with connect() as conn:
         cursor = conn.execute(
-            "INSERT INTO orders (product_id, product_name, price) VALUES (?, ?, ?)",
-            (product["id"], product["name"], product["price"]),
+            "INSERT INTO orders (product_id, product_name, price, user_id) VALUES (?, ?, ?, ?)",
+            (product["id"], product["name"], product["price"], user_id),
         )
         order_id = cursor.lastrowid
     return {"order_id": order_id, **product}
 
 
-def add_review(product_id: int, rating: float, reviewer_name: str, review_text: str) -> None:
+def add_review(
+    product_id: int,
+    rating: float,
+    reviewer_name: str,
+    review_text: str,
+    user_id: int | None = None,
+) -> None:
     with connect() as conn:
         conn.execute(
-            "INSERT INTO reviews (product_id, rating, reviewer_name, review_text) VALUES (?, ?, ?, ?)",
-            (product_id, rating, reviewer_name.strip() or "Customer", review_text.strip()),
+            "INSERT INTO reviews (product_id, rating, reviewer_name, review_text, user_id) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (product_id, rating, reviewer_name.strip() or "Customer", review_text.strip(), user_id),
         )
 
 

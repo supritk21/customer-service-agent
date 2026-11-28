@@ -1,6 +1,8 @@
 # Customer Service Agent
 
-A small Streamlit customer service chat for the sample grocery catalog. It can answer product, price, rating, and review questions, place orders in SQLite, and collect a review after an order.
+A Streamlit customer service chat for the sample grocery catalog. Customers can create an account, log in, or continue as a guest. It answers product, price, rating, and review questions, places orders in SQLite, and collects a review after an order. Registered customers' orders and reviews are associated with their user account; guest activity remains anonymous.
+
+Passwords are stored as salted PBKDF2 hashes. This is a learning prototype; production authentication should also include email verification, password reset, rate limiting, and HTTPS.
 
 ## Run it
 

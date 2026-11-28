@@ -23,13 +23,25 @@ def create_database():
     """)
 
     cursor.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            password_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+
+    cursor.execute("""
         CREATE TABLE IF NOT EXISTS reviews (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             product_id INTEGER,
+            user_id INTEGER,
             rating REAL,
             reviewer_name TEXT,
             review_text TEXT,
-            FOREIGN KEY (product_id) REFERENCES products(id)
+            FOREIGN KEY (product_id) REFERENCES products(id),
+            FOREIGN KEY (user_id) REFERENCES users(id)
         )
     """)
 
@@ -39,10 +51,19 @@ def create_database():
             product_id INTEGER NOT NULL,
             product_name TEXT NOT NULL,
             price REAL NOT NULL,
+            user_id INTEGER,
             ordered_at TEXT NOT NULL DEFAULT (datetime('now')),
-            FOREIGN KEY (product_id) REFERENCES products(id)
+            FOREIGN KEY (product_id) REFERENCES products(id),
+            FOREIGN KEY (user_id) REFERENCES users(id)
         )
     """)
+
+    # Preserve pre-existing prototype databases while adding account ownership.
+    for table in ("reviews", "orders"):
+        cursor.execute(f"PRAGMA table_info({table})")
+        columns = {row[1] for row in cursor.fetchall()}
+        if "user_id" not in columns:
+            cursor.execute(f"ALTER TABLE {table} ADD COLUMN user_id INTEGER REFERENCES users(id)")
 
     products = [
         # --- Honey (8) ---

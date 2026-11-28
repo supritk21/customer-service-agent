@@ -6,6 +6,7 @@ import streamlit as st
 from langchain_core.messages import AIMessage, HumanMessage
 
 from src.agent import build_agent
+from src.auth import authenticate_user, register_user
 from src.database import add_review
 from src.setup_db import create_database
 
@@ -20,16 +21,95 @@ SAMPLE_QUESTIONS = [
     "I'd like to order Organic Green Tea",
 ]
 
+if "auth_user" not in st.session_state:
+    st.session_state.auth_user = None
 if "messages" not in st.session_state:
     st.session_state.messages = []
 if "pending_review" not in st.session_state:
     st.session_state.pending_review = None
+if "order_auth_prompt" not in st.session_state:
+    st.session_state.order_auth_prompt = False
+
+
+def start_session(user: dict) -> None:
+    st.session_state.auth_user = user
+    st.session_state.messages = []
+    st.session_state.pending_review = None
+    st.session_state.order_auth_prompt = False
+
+
+if st.session_state.auth_user is None:
+    st.title("🛒 Welcome to the store")
+    st.caption("Sign in or create an account to keep your orders associated with you. You can also continue as a guest.")
+    access_page = st.radio(
+        "Account navigation",
+        ["Log in", "Sign up", "Continue as guest"],
+        horizontal=True,
+        label_visibility="collapsed",
+        key="access_navigation",
+    )
+
+    if access_page == "Continue as guest":
+        start_session({"id": None, "name": "Guest", "email": None, "guest": True})
+        st.rerun()
+
+    if access_page == "Log in":
+        st.subheader("Log in")
+        with st.form("login_form"):
+            login_email = st.text_input("Email", key="login_email")
+            login_password = st.text_input("Password", type="password", key="login_password")
+            login_submit = st.form_submit_button("Log in", use_container_width=True)
+        if login_submit:
+            user = authenticate_user(login_email, login_password)
+            if user:
+                start_session(user)
+                st.rerun()
+            st.error("Email or password is incorrect.")
+
+    elif access_page == "Sign up":
+        st.subheader("Create account")
+        with st.form("signup_form"):
+            signup_name = st.text_input("Name", key="signup_name")
+            signup_email = st.text_input("Email", key="signup_email")
+            signup_password = st.text_input("Password (10+ characters)", type="password", key="signup_password")
+            signup_confirm = st.text_input("Confirm password", type="password", key="signup_confirm")
+            signup_submit = st.form_submit_button("Sign up", use_container_width=True)
+        if signup_submit:
+            if signup_password != signup_confirm:
+                st.error("The passwords do not match.")
+            else:
+                ok, message = register_user(signup_name, signup_email, signup_password)
+                if ok:
+                    user = authenticate_user(signup_email, signup_password)
+                    start_session(user)
+                    st.rerun()
+                else:
+                    st.error(message)
+    st.stop()
 
 with st.sidebar:
+    user = st.session_state.auth_user
     st.title("🛒 Store assistant")
+    st.caption(f"Signed in as **{user['name']}**" if not user.get("guest") else "Continuing as a guest")
     if st.button("＋ New chat", use_container_width=True):
         st.session_state.messages = []
         st.session_state.pending_review = None
+        st.rerun()
+    if user.get("guest"):
+        st.markdown("**Have an account?**")
+        if st.button("Log in", use_container_width=True):
+            st.session_state.auth_user = None
+            st.session_state.access_navigation = "Log in"
+            st.rerun()
+        if st.button("Sign up", use_container_width=True):
+            st.session_state.auth_user = None
+            st.session_state.access_navigation = "Sign up"
+            st.rerun()
+    elif st.button("Log out", use_container_width=True):
+        st.session_state.auth_user = None
+        st.session_state.messages = []
+        st.session_state.pending_review = None
+        st.session_state.access_navigation = "Log in"
         st.rerun()
     st.markdown("**Try asking**")
     for index, question in enumerate(SAMPLE_QUESTIONS):
@@ -43,12 +123,30 @@ for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
+if st.session_state.order_auth_prompt:
+    st.info("Please log in or create an account before placing an order. You can continue browsing products as a guest.")
+    login_col, signup_col = st.columns(2)
+    with login_col:
+        if st.button("Log in to place your order", use_container_width=True):
+            st.session_state.auth_user = None
+            st.session_state.access_navigation = "Log in"
+            st.rerun()
+    with signup_col:
+        if st.button("Sign up to place your order", use_container_width=True):
+            st.session_state.auth_user = None
+            st.session_state.access_navigation = "Sign up"
+            st.rerun()
+
 if st.session_state.pending_review:
     pending = st.session_state.pending_review
     with st.form("order_review", clear_on_submit=True):
         st.subheader(f"How was your {pending['product']}?")
         st.write("Your order is recorded. You can leave a review now.")
-        reviewer = st.text_input("Your name (optional)")
+        reviewer = st.text_input(
+            "Your name",
+            value="" if user.get("guest") else user["name"],
+            disabled=not user.get("guest"),
+        )
         rating = st.slider("Rating", min_value=1, max_value=5, value=5)
         review_text = st.text_area("Your review")
         submitted = st.form_submit_button("Submit review")
@@ -57,7 +155,13 @@ if st.session_state.pending_review:
         if not review_text.strip():
             st.warning("Please enter a short review, or choose Skip for now.")
         else:
-            add_review(pending["product_id"], float(rating), reviewer, review_text)
+            add_review(
+                pending["product_id"],
+                float(rating),
+                reviewer or user["name"],
+                review_text,
+                user_id=user.get("id"),
+            )
             st.session_state.messages.append(
                 {"role": "assistant", "content": "Thanks for sharing your review!"}
             )
@@ -82,13 +186,21 @@ if question:
     try:
         with st.chat_message("assistant"):
             with st.spinner("Looking that up…"):
-                result = build_agent().invoke({"input": question, "chat_history": history})
+                result = build_agent(user_id=user.get("id")).invoke(
+                    {"input": question, "chat_history": history}
+                )
             answer = result["output"]
             st.markdown(answer)
         st.session_state.messages.append({"role": "assistant", "content": answer})
-        for action, observation in result.get("intermediate_steps", []):
+        for _action, observation in result.get("intermediate_steps", []):
             observation_text = str(observation)
-            match = re.search(r"ORDER_PLACED order_id=(\d+) product_id=(\d+) product=(.*?) price=", observation_text)
+            if "LOGIN_REQUIRED" in observation_text:
+                st.session_state.order_auth_prompt = True
+                st.rerun()
+            match = re.search(
+                r"ORDER_PLACED order_id=(\d+) product_id=(\d+) product=(.*?) price=",
+                observation_text,
+            )
             if match:
                 st.session_state.pending_review = {
                     "order_id": int(match.group(1)),
