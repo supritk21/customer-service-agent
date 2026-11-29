@@ -12,14 +12,67 @@ from src.setup_db import create_database
 
 st.set_page_config(page_title="Store Customer Service", page_icon="🛒", layout="wide")
 create_database()
+st.markdown(
+    """
+    <style>
+      [data-testid="stAppViewContainer"] {
+        background: linear-gradient(135deg, #f7f8f3 0%, #f1f5ef 52%, #fbf8f1 100%);
+        color: #24352a !important;
+      }
+      [data-testid="stAppViewContainer"] *, [data-testid="stSidebar"],
+      [data-testid="stSidebar"] * { color: #24352a !important; }
+      [data-testid="stHeader"] { background: transparent; }
+      .block-container { max-width: 1120px; padding-top: 2rem; padding-bottom: 3rem; }
+      [data-testid="stSidebar"] { background: #f5f4ee; border-right: 1px solid #e6e7de; }
+      [data-testid="stChatMessage"] {
+        border: 1px solid #e7e9e2; border-radius: 16px; padding: .65rem .9rem;
+        background: rgba(255,255,255,.82); margin-bottom: .7rem;
+      }
+      [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea {
+        border-radius: 10px; background: #fff; color: #1f2933 !important;
+      }
+      [data-testid="stTextInput"] input::placeholder,
+      [data-testid="stTextArea"] textarea::placeholder { color: #68756a !important; opacity: 1; }
+      [data-testid="stButton"] button, [data-testid="stFormSubmitButton"] button {
+        border-radius: 10px; min-height: 2.65rem; font-weight: 600;
+        background: #315e3b !important; border-color: #315e3b !important;
+        color: #fff !important;
+      }
+      [data-testid="stAppViewContainer"] [data-testid="stButton"] button,
+      [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] button,
+      [data-testid="stAppViewContainer"] [data-testid="stButton"] button *,
+      [data-testid="stAppViewContainer"] [data-testid="stFormSubmitButton"] button * {
+        color: #fff !important;
+      }
+      [data-testid="stRadio"] [role="radiogroup"] { gap: .4rem; justify-content: center; }
+      [data-testid="stRadio"] [role="radiogroup"] label {
+        border-radius: 999px; padding: .35rem .7rem; background: #f2f4ed;
+      }
+      .auth-eyebrow {
+        color: #5b755f; font-size: .75rem; font-weight: 700; letter-spacing: .13em;
+        text-align: center; margin: .2rem 0 .6rem;
+      }
+      .auth-title { text-align: center; color: #24372a; margin: 0 0 .35rem; }
+      .auth-copy { text-align: center; color: #68756a; margin: 0 0 1.35rem; }
+      [data-testid="stCaptionContainer"] { color: #536456 !important; }
+      @media (max-width: 700px) {
+        .block-container { padding-top: 1rem; }
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 SAMPLE_QUESTIONS = [
     "What products do you have?",
-    "What is the price of Organic Raw Honey?",
-    "What are the reviews for Organic Manuka Honey?",
-    "What rating does Organic Almonds have?",
-    "I'd like to order Organic Green Tea",
-]
+    "What is the price of Organic A2 Gir Cow Ghee?",
+    "What are the reviews for Organic Sidr Honey?",
+    "What rating does Organic Mamra Almonds have?",
+    "Do you have any organic millets or lentils?",
+    "What snacks are available under ₹200?",
+    "What is the price and rating of Roasted Fox Nuts (Makhana)?",
+    "I'd like to order 2 packs of Organic Khapli Wheat Atta",
+    "Which dairy-free milk alternatives do you sell?", ]
 
 if "auth_user" not in st.session_state:
     st.session_state.auth_user = None
@@ -39,52 +92,59 @@ def start_session(user: dict) -> None:
 
 
 if st.session_state.auth_user is None:
-    st.title("🛒 Welcome to the store")
-    st.caption("Sign in or create an account to keep your orders associated with you. You can also continue as a guest.")
-    access_page = st.radio(
-        "Account navigation",
-        ["Log in", "Sign up", "Continue as guest"],
-        horizontal=True,
-        label_visibility="collapsed",
-        key="access_navigation",
-    )
+    left, auth_column, right = st.columns([1, 1.12, 1])
+    with auth_column:
+        with st.container(border=True):
+            st.markdown('<div class="auth-eyebrow">GROVE &amp; GRAIN · CUSTOMER CARE</div>', unsafe_allow_html=True)
+            st.markdown('<h2 class="auth-title">Welcome to the store</h2>', unsafe_allow_html=True)
+            st.markdown(
+                '<p class="auth-copy">Sign in to place orders and keep them with your account.</p>',
+                unsafe_allow_html=True,
+            )
+            access_page = st.radio(
+                "Account navigation",
+                ["Log in", "Sign up", "Continue as guest"],
+                horizontal=True,
+                label_visibility="collapsed",
+                key="access_navigation",
+            )
 
-    if access_page == "Continue as guest":
-        start_session({"id": None, "name": "Guest", "email": None, "guest": True})
-        st.rerun()
-
-    if access_page == "Log in":
-        st.subheader("Log in")
-        with st.form("login_form"):
-            login_email = st.text_input("Email", key="login_email")
-            login_password = st.text_input("Password", type="password", key="login_password")
-            login_submit = st.form_submit_button("Log in", use_container_width=True)
-        if login_submit:
-            user = authenticate_user(login_email, login_password)
-            if user:
-                start_session(user)
+            if access_page == "Continue as guest":
+                start_session({"id": None, "name": "Guest", "email": None, "guest": True})
                 st.rerun()
-            st.error("Email or password is incorrect.")
 
-    elif access_page == "Sign up":
-        st.subheader("Create account")
-        with st.form("signup_form"):
-            signup_name = st.text_input("Name", key="signup_name")
-            signup_email = st.text_input("Email", key="signup_email")
-            signup_password = st.text_input("Password (10+ characters)", type="password", key="signup_password")
-            signup_confirm = st.text_input("Confirm password", type="password", key="signup_confirm")
-            signup_submit = st.form_submit_button("Sign up", use_container_width=True)
-        if signup_submit:
-            if signup_password != signup_confirm:
-                st.error("The passwords do not match.")
-            else:
-                ok, message = register_user(signup_name, signup_email, signup_password)
-                if ok:
-                    user = authenticate_user(signup_email, signup_password)
-                    start_session(user)
-                    st.rerun()
-                else:
-                    st.error(message)
+            if access_page == "Log in":
+                st.subheader("Log in")
+                with st.form("login_form"):
+                    login_email = st.text_input("Email", key="login_email")
+                    login_password = st.text_input("Password", type="password", key="login_password")
+                    login_submit = st.form_submit_button("Log in", use_container_width=True)
+                if login_submit:
+                    user = authenticate_user(login_email, login_password)
+                    if user:
+                        start_session(user)
+                        st.rerun()
+                    st.error("Email or password is incorrect.")
+
+            elif access_page == "Sign up":
+                st.subheader("Create your account")
+                with st.form("signup_form"):
+                    signup_name = st.text_input("Name", key="signup_name")
+                    signup_email = st.text_input("Email", key="signup_email")
+                    signup_password = st.text_input("Password (10+ characters)", type="password", key="signup_password")
+                    signup_confirm = st.text_input("Confirm password", type="password", key="signup_confirm")
+                    signup_submit = st.form_submit_button("Create account", use_container_width=True)
+                if signup_submit:
+                    if signup_password != signup_confirm:
+                        st.error("The passwords do not match.")
+                    else:
+                        ok, message = register_user(signup_name, signup_email, signup_password)
+                        if ok:
+                            user = authenticate_user(signup_email, signup_password)
+                            start_session(user)
+                            st.rerun()
+                        else:
+                            st.error(message)
     st.stop()
 
 with st.sidebar:

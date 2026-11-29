@@ -22,7 +22,7 @@ def search_products(query: str = "") -> str:
     if not products:
         return "No matching products found."
     return "\n".join(
-        f"{p['name']} (ID {p['id']}) — ${p['price']:.2f}; category: {p['category']}; "
+        f"{p['name']} (ID {p['id']}) — ₹{p['price']:.2f}; category: {p['category']}; "
         f"organic: {'yes' if p['is_organic'] else 'no'}; {p['description']}"
         for p in products
     )
@@ -36,7 +36,7 @@ def get_product_details(product_name: str) -> str:
         return f"No product found matching {product_name!r}."
     rating = get_product_rating(product["id"])
     return (
-        f"{product['name']} (ID {product['id']}): ${product['price']:.2f}. "
+        f"{product['name']} (ID {product['id']}): ₹{product['price']:.2f}. "
         f"{product['description']} Category: {product['category']}. "
         f"Average rating: {rating['average_rating']:.2f}/5 from {rating['review_count']} reviews."
     )
@@ -70,7 +70,7 @@ def build_agent(user_id: int | None = None) -> AgentExecutor:
                 "system",
                 "You are a friendly customer service assistant for a small grocery store. "
                 "Use the store tools for product facts, prices, ratings, reviews, and orders; "
-                "never guess store data. Answer clearly and briefly. Show prices in USD. "
+                "never guess store data. Answer clearly and briefly. Show prices in Indian Rupees (₹)(the prices in database are in indian rupees). "
                 "Orders are one item per request. Place an order only after a clear request to buy. "
                 "A guest cannot place an order; if the order tool says LOGIN_REQUIRED, explain that the customer must log in or sign up first. "
                 "After an order succeeds, confirm the item and price and tell the customer they can "
@@ -91,7 +91,7 @@ def build_agent(user_id: int | None = None) -> AgentExecutor:
             return f"ORDER_FAILED: No product found matching {product_name!r}."
         return (
             f"ORDER_PLACED order_id={order['order_id']} product_id={order['id']} "
-            f"product={order['name']} price=${order['price']:.2f}"
+            f"product={order['name']} price=₹{order['price']:.2f}"
         )
 
     tools = [search_products, get_product_details, get_product_reviews, place_product_order]
