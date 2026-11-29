@@ -33,6 +33,18 @@ st.markdown(
       }
       [data-testid="stTextInput"] input::placeholder,
       [data-testid="stTextArea"] textarea::placeholder { color: #68756a !important; opacity: 1; }
+      [data-testid="stChatInput"] textarea {
+        background: #fff !important; color: #17251c !important;
+        caret-color: #17251c !important; border: 1px solid #aab8aa !important;
+        border-radius: 14px !important;
+      }
+      [data-testid="stChatInput"] textarea::placeholder {
+        color: #68756a !important; opacity: 1 !important;
+      }
+      [data-testid="stChatInput"]:focus-within textarea {
+        background: #fff !important; border-color: #527b59 !important;
+        box-shadow: 0 0 0 2px rgba(82, 123, 89, .18) !important;
+      }
       [data-testid="stButton"] button, [data-testid="stFormSubmitButton"] button {
         border-radius: 10px; min-height: 2.65rem; font-weight: 600;
         background: #315e3b !important; border-color: #315e3b !important;
