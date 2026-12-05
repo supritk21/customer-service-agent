@@ -111,7 +111,7 @@ if st.session_state.auth_user is None:
     left, auth_column, right = st.columns([1, 1.12, 1])
     with auth_column:
         with st.container(border=True):
-            st.markdown('<div class="auth-eyebrow">GROVE &amp; GRAIN · CUSTOMER CARE</div>', unsafe_allow_html=True)
+            st.markdown('<div class="auth-eyebrow">SK Store· CUSTOMER CARE</div>', unsafe_allow_html=True)
             st.markdown('<h2 class="auth-title">Welcome to the store</h2>', unsafe_allow_html=True)
             st.markdown(
                 '<p class="auth-copy">Sign in to place orders and keep them with your account.</p>',
@@ -250,6 +250,7 @@ if st.session_state.pending_review:
 question = st.chat_input("How can I help?")
 if not question and st.session_state.get("next_question"):
     question = st.session_state.pop("next_question")
+
 
 if question:
     st.session_state.messages.append({"role": "user", "content": question})
